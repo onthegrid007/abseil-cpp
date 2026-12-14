@@ -545,9 +545,13 @@ else()
 
   check_cxx_source_compiles(
     [==[
-#ifdef _MSC_VER
+#if defined(__clang__)
+#  if __cplusplus < 201703L
+#    error "Clang defaults or is configured for C++ < 17"
+#  endif
+#elif defined(_MSC_VER)
 #  if _MSVC_LANG < 201703L
-#    error "The compiler defaults or is configured for C++ < 17"
+#    error "MSVC defaults or is configured for C++ < 17"
 #  endif
 #elif __cplusplus < 201703L
 #  error "The compiler defaults or is configured for C++ < 17"
@@ -558,17 +562,21 @@ int main() { return 0; }
 
   check_cxx_source_compiles(
     [==[
-#ifdef _MSC_VER
+#if defined(__clang__)
+#  if __cplusplus < 202002L
+#    error "Clang defaults or is configured for C++ < 20"
+#  endif
+#elif defined(_MSC_VER)
 #  if _MSVC_LANG < 202002L
-#    error "The compiler defaults or is configured for C++ < 20"
+#    error "MSVC defaults or is configured for C++ < 20"
 #  endif
 #elif __cplusplus < 202002L
 #  error "The compiler defaults or is configured for C++ < 20"
 #endif
 int main() { return 0; }
 ]==]
-    ABSL_INTERNAL_AT_LEAST_CXX20)
-endif()
+  ABSL_INTERNAL_AT_LEAST_CXX20)
+  endif()
 
 if(ABSL_INTERNAL_AT_LEAST_CXX20)
   set(ABSL_INTERNAL_CXX_STD_FEATURE cxx_std_20)
