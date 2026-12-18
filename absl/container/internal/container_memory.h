@@ -54,6 +54,10 @@ namespace container_internal {
 // - In order to prevent user code from depending on iteration order for small
 //   tables, we would need to randomize the iteration order somehow.
 constexpr size_t HashtableSooCapacity() { return 1; }
+// Initial heap capacity allocated when growing past 1 element or when
+// forced-sampling an SOO table.
+inline constexpr size_t kInitialAllocatedCapacity =
+    2 * HashtableSooCapacity() + 1;
 
 // HashtableTypeInfo bundles the numeric properties of a raw_hash_set<T, ...>
 // instantiation. It is defined here (rather than in raw_hash_set.h) so that
@@ -579,7 +583,7 @@ struct HashElement {
       // TODO(b/384509507): resolve `no header providing
       // "absl::hash_internal::SupportsHashWithSeed" is directly included`.
       // Maybe we should make "internal/hash.h" be a separate library.
-      return absl::hash_internal::HashWithSeed().hash(hash, key, seed);
+      return absl::hash_internal::HashWithSeed().hash(hash, key, 0) ^ seed;
     } else {
       // NOLINTNEXTLINE(clang-diagnostic-sign-conversion)
       return hash(key) ^ seed;
@@ -681,7 +685,8 @@ template <class CanonicalHasher, bool kDerefSlot = false>
 size_t TypeErasedApplyAbslHashToSlotFn(const void*, void* slot, size_t seed) {
   using T = typename CanonicalHasher::KeyType;
   return absl::hash_internal::HashWithSeed().hash(
-      CanonicalHasher(), DerefSlot<T, kDerefSlot>(slot), seed);
+             CanonicalHasher(), DerefSlot<T, kDerefSlot>(slot), 0) ^
+         seed;
 }
 
 template <class Fn, class T, bool kIsAbsl, size_t kSeedShift,

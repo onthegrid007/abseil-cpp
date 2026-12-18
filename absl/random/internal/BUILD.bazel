@@ -199,8 +199,24 @@ cc_library(
         "//absl/base:dynamic_annotations",
         "//absl/base:raw_logging_internal",
         "//absl/strings",
-        "//absl/strings:string_view",
         "//absl/types:optional",
+        "//absl/types:span",
+    ],
+)
+
+cc_library(
+    name = "chacha_impl",
+    srcs = ["chacha_impl.cc"],
+    hdrs = ["chacha_impl.h"],
+    copts = ABSL_DEFAULT_COPTS,
+    linkopts = ABSL_DEFAULT_LINKOPTS,
+    deps = [
+        "//absl/base:config",
+        "//absl/base:core_headers",
+        "//absl/base:cpu_detect",
+        "//absl/base:endian",
+        "//absl/base:raw_logging_internal",
+        "//absl/numeric:bits",
         "//absl/types:span",
     ],
 )
@@ -665,6 +681,22 @@ cc_test(
     linkopts = ABSL_DEFAULT_LINKOPTS,
     deps = [
         ":seed_material",
+        "//absl/types:span",
+        "@googletest//:gtest",
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_test(
+    name = "chacha_impl_test",
+    size = "small",
+    srcs = ["chacha_impl_test.cc"],
+    copts = ABSL_TEST_COPTS,
+    linkopts = ABSL_DEFAULT_LINKOPTS,
+    deps = [
+        ":chacha_impl",
+        "//absl/base:config",
+        "//absl/strings",
         "//absl/types:span",
         "@googletest//:gtest",
         "@googletest//:gtest_main",

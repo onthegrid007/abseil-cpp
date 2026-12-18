@@ -17,6 +17,7 @@
 #include <limits>
 #include <random>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -24,7 +25,7 @@
 #include "absl/random/distributions.h"
 #include "absl/random/random.h"
 #include "absl/strings/numbers.h"
-#include "absl/strings/string_view.h"
+#include "absl/strings/str_cat.h"
 #include "benchmark/benchmark.h"
 
 namespace {
@@ -193,6 +194,47 @@ BENCHMARK(BM_safe_strtou64_string)
     ->ArgPair(16, 10)
     ->ArgPair(16, 16);
 
+uint32_t Xorshift32(uint32_t st) {
+  st ^= st << 13;
+  st ^= st >> 17;
+  st ^= st << 5;
+  return st;
+}
+
+template <typename T>
+void BM_SimpleAtoi_MixedLen(benchmark::State& state) {
+  static_assert(std::numeric_limits<T>::digits10 > 0);
+  constexpr uint32_t kMaxDig =
+      static_cast<uint32_t>(std::numeric_limits<T>::digits10);
+  static constexpr std::string_view kDigits = "123456789012345678";
+  static_assert(kMaxDig <= kDigits.size());
+  T value = 0;
+  uint32_t st = 1;
+  for (auto _ : state) {
+    st = Xorshift32(st);
+    std::string_view sv = kDigits.substr(0, 1 + (st % kMaxDig));
+    // Prevent folding the contents or known length bound under LTO/FDO.
+    benchmark::DoNotOptimize(sv);
+    benchmark::DoNotOptimize(absl::SimpleAtoi(sv, &value));
+    benchmark::DoNotOptimize(value);
+  }
+}
+BENCHMARK_TEMPLATE(BM_SimpleAtoi_MixedLen, int32_t);
+BENCHMARK_TEMPLATE(BM_SimpleAtoi_MixedLen, int64_t);
+
+void BM_SimpleAtoi_Negative(benchmark::State& state) {
+  std::string str =
+      absl::StrCat("-", std::string(static_cast<size_t>(state.range(0)), '7'));
+  int64_t value = 0;
+  for (auto _ : state) {
+    std::string_view sv = str;
+    benchmark::DoNotOptimize(sv);
+    benchmark::DoNotOptimize(absl::SimpleAtoi(sv, &value));
+    benchmark::DoNotOptimize(value);
+  }
+}
+BENCHMARK(BM_SimpleAtoi_Negative)->Arg(4)->Arg(16);
+
 // Returns a vector of `num_strings` strings. Each string represents a
 // floating point number with `num_digits` digits before the decimal point and
 // another `num_digits` digits after.
@@ -249,7 +291,7 @@ void BM_SimpleAtof(benchmark::State& state) {
     }
   }
 }
-BENCHMARK_TEMPLATE(BM_SimpleAtof, absl::string_view)
+BENCHMARK_TEMPLATE(BM_SimpleAtof, std::string_view)
     ->ArgPair(10, 1)
     ->ArgPair(10, 2)
     ->ArgPair(10, 4)
@@ -279,7 +321,7 @@ void BM_SimpleAtod(benchmark::State& state) {
     }
   }
 }
-BENCHMARK_TEMPLATE(BM_SimpleAtod, absl::string_view)
+BENCHMARK_TEMPLATE(BM_SimpleAtod, std::string_view)
     ->ArgPair(10, 1)
     ->ArgPair(10, 2)
     ->ArgPair(10, 4)

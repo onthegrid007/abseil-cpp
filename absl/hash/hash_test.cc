@@ -43,6 +43,7 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "absl/base/config.h"
+#include "absl/base/optimization.h"
 #include "absl/container/flat_hash_map.h"
 #include "absl/container/flat_hash_set.h"
 #include "absl/hash/hash_testing.h"
@@ -52,7 +53,6 @@
 #include "absl/strings/cord.h"
 #include "absl/strings/cord_test_helpers.h"
 #include "absl/strings/escaping.h"
-#include "absl/strings/string_view.h"
 
 #ifdef ABSL_INTERNAL_STD_FILESYSTEM_PATH_HASH_AVAILABLE
 #include <filesystem>  // NOLINT
@@ -389,19 +389,19 @@ struct WrapInTuple {
   }
 };
 
-absl::Cord FlatCord(absl::string_view sv) {
+absl::Cord FlatCord(std::string_view sv) {
   absl::Cord c(sv);
   c.Flatten();
   return c;
 }
 
-absl::Cord FragmentedCord(absl::string_view sv) {
+absl::Cord FragmentedCord(std::string_view sv) {
   if (sv.size() < 2) {
     return absl::Cord(sv);
   }
   size_t halfway = sv.size() / 2;
-  std::vector<absl::string_view> parts = {sv.substr(0, halfway),
-                                          sv.substr(halfway)};
+  std::vector<std::string_view> parts = {sv.substr(0, halfway),
+                                         sv.substr(halfway)};
   return absl::MakeFragmentedCord(parts);
 }
 
@@ -445,28 +445,28 @@ TEST(HashValueTest, Strings) {
   const std::string huge = std::string(5000, 'a');   // not a multiple
 
   EXPECT_TRUE(absl::VerifyTypeImplementsAbslHashCorrectly(std::make_tuple(
-      std::string(), absl::string_view(), absl::Cord(), std::string(""),
-      absl::string_view(""), absl::Cord(""), std::string(small),
-      absl::string_view(small), absl::Cord(small), FragmentedCord(small),
-      std::string(dup), absl::string_view(dup), absl::Cord(dup),
-      std::string(large), absl::string_view(large), absl::Cord(large),
-      std::string(huge), absl::string_view(huge), FlatCord(huge),
+      std::string(), std::string_view(), absl::Cord(), std::string(""),
+      std::string_view(""), absl::Cord(""), std::string(small),
+      std::string_view(small), absl::Cord(small), FragmentedCord(small),
+      std::string(dup), std::string_view(dup), absl::Cord(dup),
+      std::string(large), std::string_view(large), absl::Cord(large),
+      std::string(huge), std::string_view(huge), FlatCord(huge),
       FragmentedCord(huge))));
 
   // Also check that nested types maintain the same hash.
   const WrapInTuple t{};
   EXPECT_TRUE(absl::VerifyTypeImplementsAbslHashCorrectly(std::make_tuple(
-      t(std::string()), t(absl::string_view()), t(absl::Cord()),
-      t(std::string("")), t(absl::string_view("")), t(absl::Cord("")),
-      t(std::string(small)), t(absl::string_view(small)), t(absl::Cord(small)),
-      t(FragmentedCord(small)), t(std::string(dup)), t(absl::string_view(dup)),
-      t(absl::Cord(dup)), t(std::string(large)), t(absl::string_view(large)),
-      t(absl::Cord(large)), t(std::string(huge)), t(absl::string_view(huge)),
+      t(std::string()), t(std::string_view()), t(absl::Cord()),
+      t(std::string("")), t(std::string_view("")), t(absl::Cord("")),
+      t(std::string(small)), t(std::string_view(small)), t(absl::Cord(small)),
+      t(FragmentedCord(small)), t(std::string(dup)), t(std::string_view(dup)),
+      t(absl::Cord(dup)), t(std::string(large)), t(std::string_view(large)),
+      t(absl::Cord(large)), t(std::string(huge)), t(std::string_view(huge)),
       t(FlatCord(huge)), t(FragmentedCord(huge)))));
 
   // Make sure that hashing a `const char*` does not use its string-value.
   EXPECT_NE(SpyHash(static_cast<const char*>("ABC")),
-            SpyHash(absl::string_view("ABC")));
+            SpyHash(std::string_view("ABC")));
 }
 
 TEST(HashValueTest, StringsVector) {
@@ -648,18 +648,18 @@ struct Private {
   }
 };
 
-// Test helper for combine_piecewise_buffer.  It holds a string_view to the
-// buffer-to-be-hashed.  Its AbslHashValue specialization will split up its
+// Test helper for combine_piecewise_buffer.  It holds a std::string_view to
+// the buffer-to-be-hashed.  Its AbslHashValue specialization will split up its
 // contents at the character offsets requested.
 class PiecewiseHashTester {
  public:
   // Create a hash view of a buffer to be hashed contiguously.
-  explicit PiecewiseHashTester(absl::string_view buf)
+  explicit PiecewiseHashTester(std::string_view buf)
       : buf_(buf), piecewise_(false), split_locations_() {}
 
   // Create a hash view of a buffer to be hashed piecewise, with breaks at the
   // given locations.
-  PiecewiseHashTester(absl::string_view buf, std::set<size_t> split_locations)
+  PiecewiseHashTester(std::string_view buf, std::set<size_t> split_locations)
       : buf_(buf),
         piecewise_(true),
         split_locations_(std::move(split_locations)) {}
@@ -676,11 +676,11 @@ class PiecewiseHashTester {
     }
     size_t begin = 0;
     for (size_t next : p.split_locations_) {
-      absl::string_view chunk = p.buf_.substr(begin, next - begin);
+      std::string_view chunk = p.buf_.substr(begin, next - begin);
       h = combiner.add_buffer(std::move(h), chunk.data(), chunk.size());
       begin = next;
     }
-    absl::string_view last_chunk = p.buf_.substr(begin);
+    std::string_view last_chunk = p.buf_.substr(begin);
     if (!last_chunk.empty()) {
       h = combiner.add_buffer(std::move(h), last_chunk.data(),
                               last_chunk.size());
@@ -689,7 +689,7 @@ class PiecewiseHashTester {
   }
 
  private:
-  absl::string_view buf_;
+  std::string_view buf_;
   bool piecewise_;
   std::set<size_t> split_locations_;
 };
@@ -1116,7 +1116,7 @@ TEST(HashTest, StandardHashContainerUsage) {
 }
 
 struct ConvertibleFromNoOp {
-  ConvertibleFromNoOp(NoOp) {}  // NOLINT(runtime/explicit)
+  ConvertibleFromNoOp(NoOp) {}  // NOLINT(google-explicit-constructor)
 
   template <typename H>
   friend H AbslHashValue(H hash_state, ConvertibleFromNoOp) {
@@ -1286,6 +1286,29 @@ TEST(HashOf, DoubleSignCollision) {
   EXPECT_NE(absl::HashOf(-1.0), absl::HashOf(1.0));
 }
 
+TEST(HashOf, NonLinearUnderXor) {
+  size_t non_cancelling = 0;
+  for (uint64_t i = 0; i < 100; ++i) {
+    const uint64_t k1 = i * 4 + 1;
+    const uint64_t k2 = i * 4 + 2;
+    const uint64_t v1 = i * 4 + 3;
+    const uint64_t v2 = i * 4 + 4;
+    if ((absl::HashOf(k1, v1) ^ absl::HashOf(k2, v2)) !=
+        (absl::HashOf(k1, v2) ^ absl::HashOf(k2, v1))) {
+      ++non_cancelling;
+    }
+  }
+  EXPECT_GE(non_cancelling, 95u);
+}
+
+TEST(HashOf, ContainerLengthMixedNonLinearly) {
+  absl::flat_hash_set<size_t> diffs;
+  for (uint64_t k = 0; k < 100; ++k) {
+    diffs.insert(absl::HashOf(std::set<uint64_t>{k}) - absl::HashOf(k));
+  }
+  EXPECT_GE(diffs.size(), 95u);
+}
+
 // Test for collisions in short strings if PrecombineLengthMix is low quality.
 TEST(PrecombineLengthMix, ShortStringCollision) {
 #if defined(__wasm__)
@@ -1382,20 +1405,50 @@ TEST(SwisstableCollisions, LowEntropyInts) {
   }
 }
 
-// Test that placing the shard salt second avoids excessive collisions in a
-// sharded flat_hash_set.
-TEST(SwisstableCollisions, ShardedSaltSecond) {
+enum class SaltPattern { kNoSalt, kSaltBefore, kSaltAfter };
+
+std::string SaltPatternName(
+    const testing::TestParamInfo<SaltPattern>& info) {
+  switch (info.param) {
+    case SaltPattern::kNoSalt:
+      return "NoSalt";
+    case SaltPattern::kSaltBefore:
+      return "SaltBefore";
+    case SaltPattern::kSaltAfter:
+      return "SaltAfter";
+  }
+  ABSL_UNREACHABLE();
+}
+
+template <typename Key>
+size_t HashWithSalt(SaltPattern pattern, const Key& key, size_t salt) {
+  switch (pattern) {
+    case SaltPattern::kNoSalt:
+      return absl::HashOf(key);
+    case SaltPattern::kSaltBefore:
+      return absl::HashOf(salt, key);
+    case SaltPattern::kSaltAfter:
+      return absl::HashOf(key, salt);
+  }
+  ABSL_UNREACHABLE();
+}
+
+class ShardedHashTest : public testing::TestWithParam<SaltPattern> {};
+
+// Test that sharding with absl::HashOf avoids excessive collisions in a
+// flat_hash_set regardless of salt placement.
+TEST_P(ShardedHashTest, SwisstableCollisions) {
   static constexpr size_t kSalt = 42;
   static constexpr size_t kNumShards = 1024;
   static constexpr size_t kNumElements = 1024;
   static constexpr size_t kMaxProbes =
       16 * 16 / absl::container_internal::Group::kWidth;
-  auto check = [](auto make_key) {
+  auto check = [&](auto make_key) {
     using Key = decltype(make_key(size_t{0}));
     absl::flat_hash_set<Key> set(kNumElements);
     for (size_t i = 0; set.size() < kNumElements; ++i) {
       Key key = make_key(i);
-      if (absl::HashOf(key, kSalt) % kNumShards == 0) {
+      if (HashWithSalt(GetParam(), key, kSalt) % kNumShards == 0) {
         set.insert(key);
         ASSERT_LT(HashtableDebugAccess<decltype(set)>::GetNumProbes(set, key),
                   kMaxProbes)
@@ -1412,9 +1465,33 @@ TEST(SwisstableCollisions, ShardedSaltSecond) {
   });
 }
 
+// Test that two-level sharding distributes keys across second-level buckets.
+TEST_P(ShardedHashTest, MultiLevelIndependence) {
+  constexpr size_t kBuckets = 64;
+  constexpr size_t kSamples = 2048;
+  const SaltPattern level1_pattern = GetParam() == SaltPattern::kNoSalt
+                                         ? SaltPattern::kSaltBefore
+                                         : GetParam();
+  std::array<size_t, kBuckets> counts = {};
+  for (uint64_t key = 0, collected = 0; collected < kSamples; ++key) {
+    if (HashWithSalt(GetParam(), key, /*salt=*/0) % kBuckets != 0) continue;
+    ++counts[HashWithSalt(level1_pattern, key, /*salt=*/1) % kBuckets];
+    ++collected;
+  }
+  EXPECT_THAT(counts,
+              testing::Each(testing::AllOf(
+                  testing::Gt(0u), testing::Lt(4 * kSamples / kBuckets))));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    SaltPatterns, ShardedHashTest,
+    testing::Values(SaltPattern::kNoSalt, SaltPattern::kSaltBefore,
+                    SaltPattern::kSaltAfter),
+    SaltPatternName);
+
 struct NameView {
-  absl::string_view first;
-  absl::string_view last;
+  std::string_view first;
+  std::string_view last;
 
   friend bool operator==(const NameView& lhs, const NameView& rhs) {
     return lhs.first == rhs.first && lhs.last == rhs.last;
@@ -1492,7 +1569,7 @@ struct MyString {
   std::string s;
 
   MyString() = default;
-  explicit MyString(absl::string_view s) : s(s) {}
+  explicit MyString(std::string_view s) : s(s) {}
   explicit MyString(const char* s) : s(s) {}
 
   template <typename H>
@@ -1503,29 +1580,25 @@ struct MyString {
   friend bool operator==(const MyString& lhs, const MyString& rhs) {
     return lhs.s == rhs.s;
   }
-  friend bool operator==(const MyString& lhs, absl::string_view rhs) {
+  friend bool operator==(const MyString& lhs, std::string_view rhs) {
     return lhs.s == rhs;
   }
-  friend bool operator==(absl::string_view lhs, const MyString& rhs) {
+  friend bool operator==(std::string_view lhs, const MyString& rhs) {
     return lhs == rhs.s;
   }
 };
 
 TEST(HashTest, TransparentHashDefaultLookUpAllowsImplicitCasting) {
-  EXPECT_EQ(
-      absl::Hash<absl::string_view>()("a"),
-      absl::TransparentHash<absl::string_view>()("a")
-  );
-  absl::flat_hash_set<std::string, absl::TransparentHash<absl::string_view>>
-      set;
+  EXPECT_EQ(absl::Hash<std::string_view>()("a"),
+            absl::TransparentHash<std::string_view>()("a"));
+  absl::flat_hash_set<std::string, absl::TransparentHash<std::string_view>> set;
   set.insert("a");
   EXPECT_TRUE(set.contains("a"));
 }
 
 TEST(HashTest, TransparentHashDefaultLookUpAllowsImplicitCastingMultiArg) {
-  using TestHash =
-      absl::TransparentHash<absl::string_view, MyString>;
-  EXPECT_EQ(absl::Hash<absl::string_view>()("a"), TestHash()("a"));
+  using TestHash = absl::TransparentHash<std::string_view, MyString>;
+  EXPECT_EQ(absl::Hash<std::string_view>()("a"), TestHash()("a"));
   absl::flat_hash_set<MyString, TestHash, std::equal_to<>> set;
   set.emplace("a");
   EXPECT_TRUE(set.contains("a"));

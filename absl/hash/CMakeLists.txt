@@ -35,7 +35,6 @@ absl_cc_library(
     absl::int128
     absl::meta
     absl::optional
-    absl::string_view
     absl::utility
     absl::variant
     absl::weakly_mixed_integer
@@ -70,6 +69,7 @@ absl_cc_test(
   DEPS
     absl::bits
     absl::cord_test_helpers
+    absl::core_headers
     absl::flat_hash_map
     absl::flat_hash_set
     absl::hash
@@ -191,7 +191,6 @@ absl_cc_test(
     absl::canonical_hash
     absl::config
     absl::hash
-    absl::string_view
     GTest::gmock_main
 )
 
@@ -204,7 +203,6 @@ absl_cc_test(
     ${ABSL_TEST_COPTS}
   DEPS
     absl::hash
-    absl::string_view
     absl::strings
     GTest::gmock_main
 )

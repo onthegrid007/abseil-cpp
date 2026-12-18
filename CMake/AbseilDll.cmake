@@ -106,7 +106,6 @@ set(ABSL_INTERNAL_DLL_FILES
   "container/internal/raw_hash_map.h"
   "container/internal/raw_hash_set.cc"
   "container/internal/raw_hash_set.h"
-  "container/internal/raw_hash_set_resize_impl.h"
   "container/internal/raw_linked_hash_set.h"
   "container/linked_hash_map.h"
   "container/linked_hash_set.h"
@@ -248,6 +247,8 @@ set(ABSL_INTERNAL_DLL_FILES
   "random/exponential_distribution.h"
   "random/gaussian_distribution.cc"
   "random/gaussian_distribution.h"
+  "random/internal/chacha_impl.cc"
+  "random/internal/chacha_impl.h"
   "random/internal/distribution_caller.h"
   "random/internal/entropy_pool.cc"
   "random/internal/entropy_pool.h"
@@ -388,6 +389,7 @@ set(ABSL_INTERNAL_DLL_FILES
   "strings/str_replace.h"
   "strings/str_split.cc"
   "strings/str_split.h"
+  "strings/string_view.h"
   "strings/strip.h"
   "strings/substitute.cc"
   "strings/substitute.h"
@@ -465,7 +467,6 @@ set(ABSL_INTERNAL_DLL_FILES
   "types/variant.h"
   "utility/utility.h"
   "debugging/leak_check.cc"
-  "strings/string_view.h"
 )
 
 if(WIN32)
